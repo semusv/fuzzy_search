@@ -1,0 +1,65 @@
+# Данные и временные файлы - не отправлять в GIT
+
+# Базы данных и данные
+.data/
+uploads/
+service1_ingestion/uploads/
+
+# Временные файлы Python
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Буфер обмена и временные файлы
+.DS_Store
+Thumbs.db
+ehthumbs.db
+*.log
+*.tmp
+*.cache
+
+# Виртуальное окружение Python
+venv/
+ENV/
+env/
+
+# Build и dist
+build/
+dist/
+*.egg-info/
+egg/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+.settings/
+
+# Docker и Kubernetes (не игнорируем - нужны для деплоя)
+.docker/
+*.env
+.env.*
+.env.local
+
+# Helm charts (не игнорируем - нужны для деплоя)
+helm/
+
+# Особые исключения
+.gitkeep
+
+# Python test cache
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.tox/
+.nox/
+.myPyCache/

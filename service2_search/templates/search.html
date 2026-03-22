@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Поиск — Search Service</title>
+    <style>
+        /* ====================================================================== */
+        /* Стили для страницы поиска */
+        /* ====================================================================== */
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 
+                        'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 8px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        /* ====================================================================== */
+        /* Форма поиска */
+        /* ====================================================================== */
+        .search-container {
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            margin-bottom: 20px;
+        }
+
+        .search-form {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .search-input {
+            flex: 1;
+            min-width: 200px;
+            padding: 14px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        .search-input::placeholder {
+            color: #999;
+        }
+
+        .search-btn {
+            padding: 14px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .search-btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .search-btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .search-btn-secondary {
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .search-btn-secondary:hover {
+            background: #d0d0d0;
+        }
+
+        .clear-btn {
+            padding: 14px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .clear-btn:hover {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        /* ====================================================================== */
+        /* Таблица результатов */
+        /* ====================================================================== */
+        .results-container {
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .results-header {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .results-header h2 {
+            color: #333;
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+
+        .results-header p {
+            color: #666;
+            font-size: 13px;
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .results-table th {
+            background: #f8f9ff;
+            color: #333;
+            font-weight: 600;
+            text-align: left;
+            padding: 12px 15px;
+            font-size: 13px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .results-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 13px;
+            color: #444;
+            vertical-align: top;
+        }
+
+        .results-table tr:hover {
+            background: #f8f9ff;
+        }
+
+        /* ====================================================================== */
+        /* Колонка текста */
+        /* ====================================================================== */
+        .text-content {
+            max-width: 60%;
+            line-height: 1.5;
+        }
+
+        /* ====================================================================== */
+        /* Колонка метрик */
+        /* ====================================================================== */
+        .metrics {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .metric {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .metric-label {
+            font-size: 11px;
+            color: #999;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+
+        .metric-value {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .metric-value.high {
+            color: #2e7d32;
+        }
+
+        .metric-value.medium {
+            color: #f57c00;
+        }
+
+        .metric-value.low {
+            color: #c62828;
+        }
+
+        /* ====================================================================== */
+        /* Индикаторы */
+        /* ====================================================================== */
+        .indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .indicator.high {
+            background: #2e7d32;
+        }
+
+        .indicator.medium {
+            background: #f57c00;
+        }
+
+        .indicator.low {
+            background: #c62828;
+        }
+
+        /* ====================================================================== */
+        /* Загрузка */
+        /* ====================================================================== */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .empty-result {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .empty-result-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        /* ====================================================================== */
+        /* Подвал */
+        /* ====================================================================== */
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 30px;
+            opacity: 0.8;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 Поиск по текстам</h1>
+            <p>Введите поисковый запрос и нажмите Enter или кнопку поиска</p>
+        </div>
+
+        <div class="search-container">
+            <form class="search-form" id="searchForm">
+                <input 
+                    type="text" 
+                    class="search-input" 
+                    id="searchInput" 
+                    placeholder="Введите текст для поиска..." 
+                    autocomplete="off"
+                >
+                <button type="submit" class="search-btn search-btn-primary">🔍 Найти</button>
+                <button type="button" class="search-btn search-btn-secondary" id="clearBtn">❌ Очистить</button>
+                <button type="button" class="clear-btn" id="autoClearBtn">⏱️ Очистить через 30 сек</button>
+            </form>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Идёт поиск...</p>
+            </div>
+        </div>
+
+        <div class="results-container">
+            <div id="emptyResult" class="empty-result" style="display: none;">
+                <div class="empty-result-icon">📭</div>
+                <h3>Нет результатов</h3>
+                <p>По вашему запросу ничего не найдено. Попробуйте другой запрос.</p>
+            </div>
+
+            <div id="loadingResult" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Поиск идет...</p>
+            </div>
+
+            <div id="resultsTableContainer" style="display: none;">
+                <div class="results-header">
+                    <h2>Результаты поиска (топ <span id="topK">25</span>)</h2>
+                    <p>Показаны наиболее релевантные результаты сверху, менее релевантные снизу</p>
+                </div>
+
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 5%;">#</th>
+                            <th style="width: 50%;">Текст</th>
+                            <th style="width: 25%;">Метрика сходства</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsBody">
+                        <!-- Результаты будут добавлены здесь -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer">
+            Поиск: векторные эмбеддинги (размерность задаётся EMBEDDING_DIM) • LM Studio • pgvector
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // JavaScript для работы страницы поиска
+        // =====================================================================
+
+        const searchForm = document.getElementById('searchForm');
+        const searchInput = document.getElementById('searchInput');
+        const clearBtn = document.getElementById('clearBtn');
+        const autoClearBtn = document.getElementById('autoClearBtn');
+        const loading = document.getElementById('loading');
+        const loadingResult = document.getElementById('loadingResult');
+        const resultsTableContainer = document.getElementById('resultsTableContainer');
+        const resultsBody = document.getElementById('resultsBody');
+        const emptyResult = document.getElementById('emptyResult');
+        const topKSpan = document.getElementById('topK');
+
+        // ====================================================================
+        // Обработка отправки формы (Enter)
+        // ====================================================================
+        searchForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await performSearch();
+        });
+
+        // ====================================================================
+        // Обработка кнопки "Очистить"
+        // ====================================================================
+        clearBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            resultsTableContainer.style.display = 'none';
+            emptyResult.style.display = 'none';
+            searchInput.focus();
+        });
+
+        // ====================================================================
+        // Обработка кнопки "Очистить через 30 сек"
+        // ====================================================================
+        autoClearBtn.addEventListener('click', () => {
+            autoClearBtn.disabled = true;
+            const autoClearTimer = setTimeout(() => {
+                searchInput.value = '';
+                resultsTableContainer.style.display = 'none';
+                emptyResult.style.display = 'none';
+                autoClearBtn.disabled = false;
+                searchInput.focus();
+            }, 30000);
+
+            // Сохраняем таймер в атрибут (для остановки при новом поиске)
+            autoClearBtn.dataset.timerId = autoClearTimer;
+        });
+
+        // ====================================================================
+        // Отмена автоматической очистки при новом поиске
+        // ====================================================================
+        searchForm.addEventListener('submit', (e) => {
+            if (autoClearBtn.disabled) {
+                const timerId = autoClearBtn.dataset.timerId;
+                if (timerId) {
+                    clearTimeout(timerId);
+                    autoClearBtn.disabled = false;
+                    delete autoClearBtn.dataset.timerId;
+                }
+            }
+        });
+
+        // ====================================================================
+        // Основной поиск
+        // ====================================================================
+        async function performSearch() {
+            const query = searchInput.value.trim();
+            
+            if (!query) return;
+
+            // Скрываем старые результаты
+            resultsTableContainer.style.display = 'none';
+            emptyResult.style.display = 'none';
+            
+            // Показываем загрузку
+            loading.classList.add('show');
+            loadingResult.classList.add('show');
+
+            try {
+                // Отправляем запрос на сервер
+                const response = await fetch('/search', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        query: query,
+                        top_k: 25
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Ошибка поиска');
+                }
+
+                const data = await response.json();
+
+                // Скрываем загрузку
+                loading.classList.remove('show');
+                loadingResult.classList.remove('show');
+
+                // Показываем результаты
+                displayResults(data.results);
+
+            } catch (error) {
+                console.error('Ошибка:', error);
+                loading.classList.remove('show');
+                loadingResult.classList.remove('show');
+                
+                // Показываем ошибку
+                displayError(error.message);
+            }
+        }
+
+        // ====================================================================
+        // Отображение результатов в таблице
+        // ====================================================================
+        function displayResults(results) {
+            topKSpan.textContent = results.length;
+
+            if (!results || results.length === 0) {
+                emptyResult.style.display = 'block';
+                resultsTableContainer.style.display = 'none';
+                return;
+            }
+
+            resultsTableContainer.style.display = 'block';
+            
+            // Очищаем старые результаты
+            resultsBody.innerHTML = '';
+
+            // Добавляем каждый результат
+            results.forEach((result, index) => {
+                const row = document.createElement('tr');
+                
+                // Определяем уровень схожести для цветов
+                const similarity = result.similarity;
+                let similarityClass = 'medium';
+                let indicatorClass = 'medium';
+                
+                if (similarity >= 0.85) {
+                    similarityClass = 'high';
+                    indicatorClass = 'high';
+                } else if (similarity >= 0.6) {
+                    similarityClass = 'medium';
+                    indicatorClass = 'medium';
+                } else if (similarity >= 0.4) {
+                    similarityClass = 'low';
+                    indicatorClass = 'low';
+                }
+
+                row.innerHTML = `
+                    <td><span class="indicator ${indicatorClass}"></span> ${index + 1}</td>
+                    <td>
+                        <div class="text-content">${escapeHtml(result.text)}</div>
+                    </td>
+                    <td>
+                        <div class="metrics">
+                            <div class="metric">
+                                <span class="metric-label">Сходство:</span>
+                                <span class="metric-value ${similarityClass}">${similarity.toFixed(4)}</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Расстояние:</span>
+                                <span class="metric-value ${similarityClass}">${(result.distance !== undefined ? result.distance : (1 - similarity)).toFixed(4)}</span>
+                            </div>
+                        </div>
+                    </td>
+                `;
+                
+                resultsBody.appendChild(row);
+            });
+        }
+
+        // ====================================================================
+        // Отображение ошибки
+        // ====================================================================
+        function displayError(message) {
+            resultsTableContainer.style.display = 'none';
+            emptyResult.style.display = 'none';
+            
+            // Простое сообщение об ошибке
+            const errorContainer = document.createElement('div');
+            errorContainer.style.cssText = `
+                background: #ffebee;
+                color: #c62828;
+                padding: 15px;
+                border-radius: 8px;
+                text-align: center;
+            `;
+            errorContainer.innerHTML = `
+                <strong>❌ Ошибка поиска</strong><br>
+                ${message}<br><br>
+                Убедитесь, что:<br>
+                • LM Studio запущен на localhost:1234<br>
+                • База данных доступна<br>
+            `;
+            
+            // Вставляем после загрузок
+            const form = document.querySelector('.search-container');
+            const loadingContainer = form.querySelector('.loading');
+            loadingContainer.parentNode.insertBefore(errorContainer, loadingContainer.nextSibling);
+        }
+
+        // ====================================================================
+        // Экранирование HTML
+        // ====================================================================
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ====================================================================
+        // Обработка фокуса на поле ввода
+        // ====================================================================
+        searchInput.addEventListener('focus', () => {
+            autoClearBtn.disabled = false;
+            if (autoClearBtn.dataset.timerId) {
+                clearTimeout(autoClearBtn.dataset.timerId);
+            }
+        });
+    </script>
+</body>
+</html>
