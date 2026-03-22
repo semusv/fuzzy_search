@@ -17,8 +17,8 @@ services:
       # LM Studio на хосте Windows/Mac: из контейнера — host.docker.internal
       LM_STUDIO_HOST: host.docker.internal
       LM_STUDIO_PORT: "1234"
-      LM_STUDIO_EMBEDDING_MODEL: "text-embedding-nomic-embed-text-v1.5"
-      EMBEDDING_DIM: "768"
+      LM_STUDIO_EMBEDDING_MODEL: "text-embedding-qwen3-embedding-4b"
+      EMBEDDING_DIM: "2560"
       MAX_TEXT_LENGTH: "1500"
       UPLOAD_DIR: /app/uploads
     volumes:
@@ -44,9 +44,10 @@ services:
       POSTGRES_PASSWORD: fuzzy_search_password
       LM_STUDIO_HOST: host.docker.internal
       LM_STUDIO_PORT: "1234"
-      LM_STUDIO_EMBEDDING_MODEL: "text-embedding-nomic-embed-text-v1.5"
-      EMBEDDING_DIM: "768"
-      SEARCH_TOP_K: "25"
+      LM_STUDIO_EMBEDDING_MODEL: "text-embedding-qwen3-embedding-4b"
+      EMBEDDING_DIM: "2560"
+      SEARCH_TOP_K: "20"
+      CHAT_MODEL: "qwen/qwen3.5-9b"
     volumes:
       - ./service2_search/templates:/app/templates
       - ./service2_search/static:/app/static

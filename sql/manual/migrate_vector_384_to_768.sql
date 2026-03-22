@@ -4,6 +4,6 @@
 DROP INDEX IF EXISTS idx_indexed_data_vector_hnsw;
 TRUNCATE TABLE indexed_data;
 ALTER TABLE indexed_data DROP COLUMN vector;
-ALTER TABLE indexed_data ADD COLUMN vector vector(768);
+ALTER TABLE indexed_data ADD COLUMN vector vector(2560);
 CREATE INDEX IF NOT EXISTS idx_indexed_data_vector_hnsw
     ON indexed_data USING hnsw (vector vector_cosine_ops);

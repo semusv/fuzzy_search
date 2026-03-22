@@ -8,7 +8,7 @@
 """
 
 from __future__ import annotations
-
+import logging
 import os
 from contextlib import contextmanager
 from typing import Generator, List
@@ -122,24 +122,66 @@ async def _resolve_embedding_model_id(client: httpx.AsyncClient) -> str | None:
 
 
 async def _request_embeddings(
-    client: httpx.AsyncClient, texts: list[str], model_id: str | None
-) -> httpx.Response:
-    """OpenAI-совместимый /v1/embeddings: у LM Studio часто обязателен ключ model."""
-    payloads: list[dict] = []
+    client: httpx.AsyncClient, texts: list[str], model_id: str | None, 
+    batch_num: int = 0
+) -> tuple[httpx.Response, str]:
+    """OpenAI-совместимый /v1/embeddings: пробуем разные форматы.
+    
+    Возвращает: (response, log_message)
+    """
+    log_lines = []
+    
+    # Формат 1: без model (для Qwen Embedding)
+    log_lines.append(f"[Формат 1] Без model: input={texts[:1]}")
+    last = await client.post("/v1/embeddings", json={"input": texts})
+    log_lines.append(f"  -> HTTP {last.status_code}")
+    if last.status_code == 200:
+        return last, " ".join(log_lines)
+    
+    # Формат 2: с input=texts и encoding_format
+    log_lines.append(f"[Формат 2] input+encoding_format")
+    last = await client.post("/v1/embeddings", json={"input": texts, "encoding_format": "float"})
+    log_lines.append(f"  -> HTTP {last.status_code}")
+    if last.status_code == 200:
+        return last, " ".join(log_lines)
+    
+    # Формат 3: с model (для старых моделей)
     if model_id:
-        payloads.append({"model": model_id, "input": texts})
-    payloads.append({"input": texts})
-    payloads.append({"input": texts, "encoding_format": "float"})
-    if model_id:
-        payloads.append({"model": model_id, "input": texts, "encoding_format": "float"})
-
-    last: httpx.Response | None = None
-    for body in payloads:
-        last = await client.post("/v1/embeddings", json=body)
+        log_lines.append(f"[Формат 3] с model={model_id}, input")
+        last = await client.post("/v1/embeddings", json={"model": model_id, "input": texts})
+        log_lines.append(f"  -> HTTP {last.status_code}")
         if last.status_code == 200:
-            return last
+            return last, " ".join(log_lines)
+    
+    # Формат 4: с texts вместо input (альтернативный API)
+    log_lines.append(f"[Формат 4] с texts вместо input")
+    last = await client.post("/v1/embeddings", json={"texts": texts})
+    log_lines.append(f"  -> HTTP {last.status_code}")
+    if last.status_code == 200:
+        return last, " ".join(log_lines)
+    
+    # Формат 5: с model и texts
+    if model_id:
+        log_lines.append(f"[Формат 5] с model={model_id}, texts")
+        last = await client.post("/v1/embeddings", json={"model": model_id, "texts": texts})
+        log_lines.append(f"  -> HTTP {last.status_code}")
+        if last.status_code == 200:
+            return last, " ".join(log_lines)
+    
+    # Формат 6: с role/user (как chat completions, но для эмбеддингов)
+    log_lines.append(f"[Формат 6] с role/user")
+    last = await client.post("/v1/embeddings", json={
+        "model": model_id or "",
+        "input": texts,
+        "user_role": "embedding",
+    })
+    log_lines.append(f"  -> HTTP {last.status_code}")
+    if last.status_code == 200:
+        return last, " ".join(log_lines)
+    
+    # Если все форматы не работают - возвращаем последний ответ
     assert last is not None
-    return last
+    return last, " ".join(log_lines)
 
 
 @app.post("/upload")
@@ -181,29 +223,37 @@ async def upload_file(
 
     async with _lm_client() as client:
         model_id = await _resolve_embedding_model_id(client)
+        logging.info(f"Model ID from LM Studio: {model_id}")
+        logging.info(f"Batch size: {batch_size}, Total lines: {len(unique_lines)}")
 
-        for start in range(0, len(unique_lines), batch_size):
+        for batch_num, start in enumerate(range(0, len(unique_lines), batch_size), 1):
             batch_texts = unique_lines[start : start + batch_size]
             batch_ids = source_ids[start : start + batch_size]
 
+            logging.info(f"Обработка батча {batch_num}/{(len(unique_lines) - 1) // batch_size + 1}, "
+                         f"строки: {len(batch_texts)}")
+            logging.info(f"  Текст: {batch_texts[0][:50]}...")
+
             try:
-                response = await _request_embeddings(client, batch_texts, model_id)
+                response, log = await _request_embeddings(client, batch_texts, model_id, batch_num)
+                logging.info(f"  LM Studio ответ: HTTP {response.status_code}")
+                
                 if response.status_code != 200:
-                    alt = await client.post("/v1/embeddings", json={"texts": batch_texts})
-                    if alt.status_code == 200:
-                        response = alt
-                if response.status_code != 200:
-                    snippet = response.text[:800].replace("<", "&lt;")
-                    lm_errors.append(f"HTTP {response.status_code}: {snippet}")
+                    snippet = response.text[:500].replace("<", "<")
+                    lm_errors.append(f"Батч {batch_num}: HTTP {response.status_code}: {snippet}")
                     continue
 
                 data = response.json()
+                logging.info(f"  Parsed response: {data.keys()}")
+                
                 items = list(data.get("data") or [])
                 if not items:
                     lm_errors.append(
-                        "Ответ 200, но поле data пустое — в LM Studio должна быть загружена именно embedding-модель "
-                        "(не чат). Задайте LM_STUDIO_EMBEDDING_MODEL=id из списка моделей."
+                        f"Батч {batch_num}: Ответ 200, но поле data пустое. "
+                        f"В LM Studio должна быть загружена embedding-модель (не чат). "
+                        f"Проверьте модель: {model_id or 'не задан'}"
                     )
+                    logging.error(" ".join(log_lines if 'log_lines' in locals() else [log]))
                     continue
                 items.sort(key=lambda x: int(x.get("index", 0)))
 
@@ -211,15 +261,20 @@ async def upload_file(
                 for item in items:
                     idx = int(item.get("index", 0))
                     emb = item.get("embedding")
+                    logging.debug(f"  Item {idx}: emb={emb is not None}, idx={idx}")
+                    
                     if emb is None or idx < 0 or idx >= len(batch_texts):
+                        logging.warning(f"  Пропуск item: emb=None или idx={idx}")
                         continue
+                    
                     if len(emb) != EMBEDDING_DIM:
                         db_errors.append(
-                            f"Размерность эмбеддинга {len(emb)} ≠ {EMBEDDING_DIM} "
-                            f"(колонка vector в БД). Смените модель на {EMBEDDING_DIM}-мерную "
-                            f"или задайте EMBEDDING_DIM и пересоздайте схему."
+                            f"Батч {batch_num}: Размерность эмбеддинга {len(emb)} ≠ {EMBEDDING_DIM}. "
+                            f"Смените модель или задайте EMBEDDING_DIM."
                         )
+                        logging.error(f"  Неверная размерность: {len(emb)} vs {EMBEDDING_DIM}")
                         break
+                    
                     rows_to_add.append(
                         IndexedData(
                             text_content=batch_texts[idx],
@@ -234,12 +289,16 @@ async def upload_file(
                             for row in rows_to_add:
                                 db.add(row)
                         total_vectors += len(rows_to_add)
+                        logging.info(f"  Добавлено {len(rows_to_add)} векторов")
                     except Exception as ex:
                         db_errors.append(str(ex))
+                        logging.error(f"  Ошибка сохранения в БД: {ex}")
             except httpx.RequestError as ex:
-                lm_errors.append(f"Сеть до LM Studio ({LM_STUDIO_BASE}): {ex}")
+                lm_errors.append(f"Батч {batch_num}: Сеть до LM Studio ({LM_STUDIO_BASE}): {ex}")
+                logging.error(f"Батч {batch_num}: {ex}")
             except Exception as ex:
-                lm_errors.append(f"Батч: {ex!r}")
+                lm_errors.append(f"Батч {batch_num}: {ex!r}")
+                logging.error(f"Батч {batch_num}: {ex!r}")
 
     err_html = ""
     if lm_errors or db_errors:
